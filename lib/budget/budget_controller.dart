@@ -1,0 +1,152 @@
+import 'package:flutter/foundation.dart';
+
+import '../notifications/day_end_notifier.dart';
+import 'budget_engine.dart';
+import 'budget_store.dart';
+import 'day_summary.dart';
+import 'pay_period.dart';
+import 'spend.dart';
+
+const _oneDay = Duration(days: 1);
+
+class BudgetController extends ChangeNotifier {
+  BudgetController(this._store, {this._scheduler, DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final BudgetStore _store;
+  final DayEndScheduler? _scheduler;
+  final DateTime Function() _now;
+
+  Settings? settings;
+  BudgetState? state;
+  List<Spend> _periodSpends = [];
+  ClosedDay? lastNight;
+  List<Spend> _lastNightSpends = [];
+
+  DateTime get today => dateOnly(_now());
+  Set<String> get _daily => settings?.dailyCategories ?? const {};
+
+  List<Spend> get todaySpends => [
+        if (state != null) ..._periodSpends.where((s) => s.day == state!.day),
+      ];
+  int get spentToday => dailySpent(todaySpends, _daily);
+  int get leftToday => (state?.cap ?? 0) - spentToday;
+  int get needsSpentThisPeriod => needsSpent(_periodSpends, _daily);
+
+  DaySummary? get tonightSummary {
+    final s = settings, st = state;
+    return s == null || st == null ? null : tonight(s, st, todaySpends);
+  }
+
+  DaySummary? get lastNightSummary {
+    final n = lastNight, s = settings, st = state;
+    if (n == null || s == null || st == null) return null;
+    final p = periodFor(s.payDay, n.day);
+    return daySummary(
+      cap: n.cap,
+      spent: n.spent,
+      next: n.next,
+      spread: n.spread,
+      breakdown: dailyBreakdown(_lastNightSpends, s.dailyCategories),
+      lifestyleLeft: p.start == st.periodStart ? s.lifestylePaise - st.lifeSpent : null,
+      lastDay: p.end == n.day,
+    );
+  }
+
+  Future<void> load() async {
+    settings = await _store.loadSettings();
+    state = await _store.loadState();
+    await refresh();
+  }
+
+  /// Closes days that passed since the app was last open, using the real spends.
+  Future<void> refresh() async {
+    final s = settings, st = state;
+    if (s != null && st != null) {
+      if (st.day.isBefore(today)) {
+        final totals = <DateTime, int>{};
+        for (final x in await _store.spendsBetween(st.day, today)) {
+          if (s.dailyCategories.contains(x.category)) totals[x.day] = (totals[x.day] ?? 0) + x.amountPaise;
+        }
+        final r = advanceTo(s, st, today, (d) => totals[d] ?? 0);
+        await _store.save(s, r.state, r.closed, r.periodsEnded);
+        state = r.state;
+      }
+      await _reload();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _reload() async {
+    final st = state!;
+    _periodSpends = await _store.spendsBetween(st.periodStart, st.day.add(_oneDay));
+    lastNight = await _store.lastClosed();
+    _lastNightSpends = lastNight == null ? [] : await _store.spendsBetween(lastNight!.day, lastNight!.day.add(_oneDay));
+    await _schedule();
+  }
+
+  /// Saves first, then updates memory, so a failed write never shows unsaved numbers.
+  Future<void> saveSettings(Settings next) async {
+    if (state != null && state!.day.isBefore(today)) await refresh();
+    final st = state;
+    final fresh = st == null ? startPeriod(next, today) : rebase(next, st);
+    await _store.save(next, fresh, const [], const []);
+    settings = next;
+    state = fresh;
+    await _reload();
+    notifyListeners();
+  }
+
+  Future<Spend> addSpend({required int amountPaise, required String category, String note = ''}) async {
+    if (amountPaise <= 0) throw ArgumentError.value(amountPaise, 'amountPaise', 'must be above 0');
+    if (state != null && state!.day.isBefore(today)) await refresh(); // app stayed open past midnight
+    final saved = await _store.addSpend(
+        Spend(day: state?.day ?? today, amountPaise: amountPaise, category: category, note: note, createdAt: _now()));
+    _periodSpends = [..._periodSpends, saved];
+    await _schedule();
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteSpend(Spend s) async {
+    await _store.deleteSpend(s.id!);
+    _periodSpends = _periodSpends.where((x) => x.id != s.id).toList();
+    await _schedule();
+    notifyListeners();
+  }
+
+  Future<void> restoreSpend(Spend s) async {
+    await _store.restoreSpend(s);
+    _periodSpends = [..._periodSpends, s]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    await _schedule();
+    notifyListeners();
+  }
+
+  /// Debug-only: shows tonight's summary in a minute, to check notifications work on a phone.
+  Future<void> sendTestNotification() async {
+    final t = tonightSummary;
+    if (t != null) await _scheduler?.scheduleAt(_now().add(const Duration(minutes: 1)), t);
+  }
+
+  /// Keeps exactly one pending 10 pm notification with up-to-date numbers.
+  Future<void> _schedule() async {
+    final sch = _scheduler, s = settings, st = state;
+    if (sch == null || s == null || st == null) return;
+    final now = _now();
+    var at = DateTime(now.year, now.month, now.day, 22);
+    DaySummary summary;
+    if (now.isBefore(at)) {
+      summary = tonight(s, st, todaySpends);
+    } else {
+      // Past 10 pm: schedule tomorrow's, assuming nothing is logged yet. Any spend reschedules it.
+      at = DateTime(now.year, now.month, now.day + 1, 22);
+      final spent = spentToday;
+      final r = advanceTo(s, st, st.day.add(_oneDay), (_) => spent);
+      summary = tonight(s, r.state, const []);
+    }
+    try {
+      await sch.scheduleAt(at, summary);
+    } catch (e) {
+      debugPrint('Day-end notification not scheduled: $e'); // a missed reminder must not block saving spends
+    }
+  }
+}
