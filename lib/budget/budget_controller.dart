@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../capture/captured.dart';
 import '../notifications/day_end_notifier.dart';
 import 'budget_engine.dart';
 import 'budget_store.dart';
@@ -21,6 +22,12 @@ class BudgetController extends ChangeNotifier {
   List<Spend> _periodSpends = [];
   ClosedDay? lastNight;
   List<Spend> _lastNightSpends = [];
+
+  /// Payments the phone noticed that still need "what was it?", newest first.
+  List<Captured> toTag = [];
+
+  /// Remembered category per To-tag payment id, loaded with the list so the tag sheet draws instantly.
+  Map<int, String> suggestions = {};
 
   DateTime get today => dateOnly(_now());
   Set<String> get _daily => settings?.dailyCategories ?? const {};
@@ -52,9 +59,21 @@ class BudgetController extends ChangeNotifier {
     );
   }
 
+  static const _captureIntro = 'capture_intro_seen';
+
+  /// Whether the first-launch "Automatic tracking" screen has been shown.
+  bool captureIntroSeen = false;
+
+  Future<void> finishCaptureIntro() async {
+    await _store.setFlag(_captureIntro);
+    captureIntroSeen = true;
+    notifyListeners();
+  }
+
   Future<void> load() async {
     settings = await _store.loadSettings();
     state = await _store.loadState();
+    captureIntroSeen = await _store.flag(_captureIntro);
     await refresh();
   }
 
@@ -62,6 +81,10 @@ class BudgetController extends ChangeNotifier {
   Future<void> refresh() async {
     final s = settings, st = state;
     if (s != null && st != null) {
+      // Payments tagged from the notification must land before their day closes.
+      for (final cap in await _store.taggedCaptured()) {
+        await _store.importCaptured(cap.id, _spendFor(cap, cap.category!));
+      }
       if (st.day.isBefore(today)) {
         final totals = <DateTime, int>{};
         for (final x in await _store.spendsBetween(st.day, today)) {
@@ -81,8 +104,49 @@ class BudgetController extends ChangeNotifier {
     _periodSpends = await _store.spendsBetween(st.periodStart, st.day.add(_oneDay));
     lastNight = await _store.lastClosed();
     _lastNightSpends = lastNight == null ? [] : await _store.spendsBetween(lastNight!.day, lastNight!.day.add(_oneDay));
+    toTag = await _store.untaggedCaptured();
+    suggestions = {for (final cap in toTag) cap.id: ?await suggestedCategory(cap)};
     await _schedule();
   }
+
+  /// A captured payment as a spend. Its own day, unless that day has already closed:
+  /// shortcut: closed days are never recalculated, so a late tag counts today (revisit with M5 history edits).
+  Spend _spendFor(Captured cap, String category) {
+    final own = dateOnly(cap.capturedAt);
+    final st = state;
+    return Spend(
+      day: st != null && own.isBefore(st.day) ? st.day : own,
+      amountPaise: cap.amountPaise,
+      category: category,
+      note: cap.merchant ?? '',
+      createdAt: cap.capturedAt,
+    );
+  }
+
+  /// "What was it?" answered in the app: becomes a spend, and the merchant is remembered.
+  Future<void> tagCaptured(Captured cap, String category) async {
+    if (state != null && state!.day.isBefore(today)) await refresh(); // app stayed open past midnight
+    if (cap.merchant != null) await _store.rememberMerchant(cap.merchant!, category);
+    final spend = await _store.importCaptured(cap.id, _spendFor(cap, category));
+    toTag = toTag.where((c) => c.id != cap.id).toList();
+    if (spend.day == state?.day) _periodSpends = [..._periodSpends, spend];
+    await _schedule();
+    notifyListeners();
+  }
+
+  /// Not a spend (a transfer to yourself, a duplicate): removed without counting.
+  Future<void> dismissCaptured(Captured cap) async {
+    await _store.markCaptured(cap.id, CaptureStatus.dismissed);
+    toTag = toTag.where((c) => c.id != cap.id).toList();
+    notifyListeners();
+  }
+
+  /// The category last used for this merchant, to pre-select it.
+  Future<String?> suggestedCategory(Captured cap) async =>
+      cap.merchant == null ? null : _store.merchantCategory(cap.merchant!);
+
+  /// Last few distinct spends, for one-tap repeat on the Add spend screen.
+  Future<List<Spend>> recentSpends() => _store.recentSpends(limit: 5);
 
   /// Saves first, then updates memory, so a failed write never shows unsaved numbers.
   Future<void> saveSettings(Settings next) async {
@@ -121,10 +185,10 @@ class BudgetController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Debug-only: shows tonight's summary in a minute, to check notifications work on a phone.
+  /// Debug-only: shows tonight's summary now, to check notifications work on a phone.
   Future<void> sendTestNotification() async {
     final t = tonightSummary;
-    if (t != null) await _scheduler?.scheduleAt(_now().add(const Duration(minutes: 1)), t);
+    if (t != null) await _scheduler?.showNow(t);
   }
 
   /// Keeps exactly one pending 10 pm notification with up-to-date numbers.

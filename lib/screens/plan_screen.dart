@@ -5,6 +5,7 @@ import '../budget/categories.dart';
 import '../budget/money.dart';
 import '../budget/pay_period.dart';
 import '../budget/plan.dart';
+import '../ui/theme.dart';
 
 const _salaryMissing = 'Enter your monthly take-home salary.';
 
@@ -136,10 +137,17 @@ class _PlanScreenState extends State<PlanScreen> {
               for (final k in PlanKind.values)
                 Card(
                   margin: EdgeInsets.zero,
+                  // Marigold text on white is hard to read, so selection shows as a marigold border instead.
+                  shape: kind == k
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22), side: BorderSide(color: theme.colorScheme.primary, width: 2))
+                      : null,
                   child: ListTile(
                     key: Key('plan-${k.name}'),
                     selected: kind == k,
-                    leading: Icon(kind == k ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                    selectedColor: theme.colorScheme.onSurface,
+                    leading: Icon(kind == k ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        color: kind == k ? theme.colorScheme.primary : null),
                     title: Text(_planInfo[k]!.$1),
                     subtitle: Text(_planInfo[k]!.$2),
                     onTap: () => _pickPlan(k),
@@ -181,6 +189,11 @@ class _PlanScreenState extends State<PlanScreen> {
                 onChanged: (v) => setState(() => payDay = v ?? payDay),
               ),
               Text('Which spends use your daily cap?', style: theme.textTheme.titleSmall),
+              Text(
+                'Pick everyday spends like coffee, food and travel. Leave groceries, bills and health '
+                'unticked: they come out of your monthly needs budget instead.',
+                style: theme.textTheme.bodySmall,
+              ),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -188,6 +201,7 @@ class _PlanScreenState extends State<PlanScreen> {
                   for (final c in categories)
                     FilterChip(
                       label: Text('${c.icon} ${c.label}'),
+                      labelStyle: chipLabelStyle(context, selected: daily.contains(c.id)),
                       selected: daily.contains(c.id),
                       onSelected: (on) => setState(() => on ? daily.add(c.id) : daily.remove(c.id)),
                     ),

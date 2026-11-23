@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../capture/captured.dart';
 import 'budget_engine.dart';
 import 'spend.dart';
 
@@ -15,14 +16,16 @@ class BudgetStore {
     final db = await (factory ?? databaseFactory).openDatabase(
       path ?? '${await getDatabasesPath()}/pocketcap.db',
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onCreate: (db, _) async {
           await _createV1(db);
           await _addSpends(db);
+          await _addCapture(db);
         },
         // Upgrades only add tables, so a user's saved plan is never touched.
         onUpgrade: (db, from, _) async {
           if (from < 2) await _addSpends(db);
+          if (from < 3) await _addCapture(db);
         },
       ),
     );
@@ -43,10 +46,35 @@ class BudgetStore {
     await db.execute('CREATE INDEX spend_day ON spend (day)');
   }
 
+  /// v3. The Kotlin side (android/.../capture/CaptureQueue.kt) inserts into `captured` and may set
+  /// `category` from the notification buttons; Dart turns rows into spends. Keep both in sync.
+  static Future<void> _addCapture(Database db) async {
+    await db.execute('CREATE TABLE captured (id INTEGER PRIMARY KEY AUTOINCREMENT, captured_at TEXT NOT NULL, '
+        'amount_paise INTEGER NOT NULL CHECK (amount_paise > 0), merchant TEXT, source TEXT NOT NULL, '
+        "category TEXT, status TEXT NOT NULL DEFAULT 'new')");
+    await db.execute('CREATE INDEX captured_status ON captured (status)');
+    await db.execute('CREATE TABLE merchant_category (merchant_key TEXT PRIMARY KEY, category TEXT NOT NULL)');
+  }
+
   Future<void> close() => _db.close();
 
   Future<Settings?> loadSettings() => _get('settings', Settings.fromJson);
   Future<BudgetState?> loadState() => _get('state', BudgetState.fromJson);
+
+  /// Light / dark choice ('light', 'dark' or 'system'); null until the user picks one.
+  /// One-time markers such as "first-launch screen seen".
+  Future<bool> flag(String key) async => (await _db.query('kv', where: 'key = ?', whereArgs: ['flag:$key'])).isNotEmpty;
+
+  Future<void> setFlag(String key) =>
+      _db.insert('kv', {'key': 'flag:$key', 'value': '1'}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<String?> loadThemeMode() async {
+    final rows = await _db.query('kv', where: 'key = ?', whereArgs: ['theme']);
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  Future<void> saveThemeMode(String name) =>
+      _db.insert('kv', {'key': 'theme', 'value': name}, conflictAlgorithm: ConflictAlgorithm.replace);
 
   Future<T?> _get<T>(String key, T Function(Map<String, dynamic>) parse) async {
     final rows = await _db.query('kv', where: 'key = ?', whereArgs: [key]);
@@ -105,6 +133,80 @@ class BudgetStore {
         ),
     ];
   }
+
+  // ---- Captured payments ----
+
+  /// What the Kotlin side writes when a payment arrives. Also used by tests.
+  Future<int> insertCaptured({
+    required int amountPaise,
+    required String? merchant,
+    required String source,
+    required DateTime capturedAt,
+    String? category,
+  }) =>
+      _db.insert('captured', {
+        'captured_at': capturedAt.toIso8601String(),
+        'amount_paise': amountPaise,
+        'merchant': merchant,
+        'source': source,
+        'category': category,
+        'status': CaptureStatus.pending.db,
+      });
+
+  Future<List<Captured>> _captured(String where) async => [
+        for (final r in await _db.query('captured',
+            where: 'status = ? AND $where', whereArgs: [CaptureStatus.pending.db], orderBy: 'captured_at DESC, id DESC'))
+          Captured(
+            id: r['id'] as int,
+            capturedAt: DateTime.parse(r['captured_at'] as String),
+            amountPaise: r['amount_paise'] as int,
+            merchant: r['merchant'] as String?,
+            source: r['source'] as String,
+            category: r['category'] as String?,
+          ),
+      ];
+
+  /// Waiting for the user to say what they were (the To-tag list), newest first.
+  Future<List<Captured>> untaggedCaptured() => _captured('category IS NULL');
+
+  /// Tagged from the notification, not yet turned into spends.
+  Future<List<Captured>> taggedCaptured() => _captured('category IS NOT NULL');
+
+  Future<void> markCaptured(int id, CaptureStatus status) =>
+      _db.update('captured', {'status': status.db}, where: 'id = ?', whereArgs: [id]);
+
+  /// Turns a captured payment into a spend, in one transaction so it can never be imported twice.
+  Future<Spend> importCaptured(int capturedId, Spend spend) => _db.transaction((tx) async {
+        final id = await tx.insert('spend', _row(spend));
+        await tx.update('captured', {'status': CaptureStatus.imported.db}, where: 'id = ?', whereArgs: [capturedId]);
+        return spend.withId(id);
+      });
+
+  static String _merchantKey(String merchant) => merchant.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  Future<void> rememberMerchant(String merchant, String category) => _db.insert(
+      'merchant_category', {'merchant_key': _merchantKey(merchant), 'category': category},
+      conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<String?> merchantCategory(String merchant) async {
+    final rows = await _db.query('merchant_category', where: 'merchant_key = ?', whereArgs: [_merchantKey(merchant)]);
+    return rows.isEmpty ? null : rows.first['category'] as String;
+  }
+
+  /// Most recent distinct spends (same amount, category and note count once), newest first.
+  Future<List<Spend>> recentSpends({int limit = 5}) async => [
+        for (final r in await _db.rawQuery(
+            'SELECT amount_paise, category, note, MAX(created_at) AS last FROM spend '
+            'GROUP BY amount_paise, category, note ORDER BY last DESC LIMIT ?',
+            [limit]))
+          Spend(
+            day: DateTime.parse(r['last'] as String),
+            amountPaise: r['amount_paise'] as int,
+            category: r['category'] as String,
+            note: r['note'] as String,
+            createdAt: DateTime.parse(r['last'] as String),
+          ),
+      ];
 
   Future<ClosedDay?> lastClosed() async {
     final rows = await _db.query('day_close', orderBy: 'day DESC', limit: 1);

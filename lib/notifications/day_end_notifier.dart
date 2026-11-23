@@ -7,10 +7,14 @@ import '../budget/day_summary.dart';
 abstract class DayEndScheduler {
   /// Replaces any pending day-end notification with [summary] at [localTime].
   Future<void> scheduleAt(DateTime localTime, DaySummary summary);
+
+  /// Shows [summary] right away without touching the scheduled one (used to test notifications).
+  Future<void> showNow(DaySummary summary);
 }
 
 class LocalDayEndScheduler implements DayEndScheduler {
   static const _id = 1;
+  static const _testId = 2; // separate slot so a test never cancels tonight's summary
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
@@ -35,16 +39,24 @@ class LocalDayEndScheduler implements DayEndScheduler {
       scheduledDate: tz.TZDateTime.from(localTime.toUtc(), tz.UTC),
       title: summary.title,
       body: summary.body,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'day_end',
-          'Day-end summary',
-          channelDescription: 'Your spending summary around 10 pm',
-          styleInformation: BigTextStyleInformation(summary.body),
-        ),
-      ),
+      notificationDetails: _details(summary),
       // Inexact is fine for "around 10 pm" and needs no exact-alarm permission.
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
+
+  @override
+  Future<void> showNow(DaySummary summary) async {
+    if (!_ready) return;
+    await _plugin.show(id: _testId, title: summary.title, body: summary.body, notificationDetails: _details(summary));
+  }
+
+  NotificationDetails _details(DaySummary s) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          'day_end',
+          'Day-end summary',
+          channelDescription: 'Your spending summary around 10 pm',
+          styleInformation: BigTextStyleInformation(s.body),
+        ),
+      );
 }

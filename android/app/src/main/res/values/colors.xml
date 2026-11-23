@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same navy as Brand.navy in lib/ui/theme.dart, so launch and the Flutter start screen match. -->
+    <color name="pocketcap_navy">#14213D</color>
+	<color name="ic_launcher_background">#14213D</color>
+</resources>

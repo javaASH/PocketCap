@@ -17,6 +17,10 @@ class FakeScheduler implements DayEndScheduler {
     summary = s;
     calls++;
   }
+
+  DaySummary? shownNow;
+  @override
+  Future<void> showNow(DaySummary s) async => shownNow = s;
 }
 
 final settings = Settings(
@@ -79,6 +83,15 @@ void main() {
     expect(scheduler.summary?.title, 'No spends logged today');
     // 2 Nov's cap is ₹380 (₹80 carried); if nothing is spent, 3 Nov gets ₹300 + ₹380.
     expect(scheduler.summary?.body, contains("Tomorrow's cap: ₹680"));
+  });
+
+  test('test notification shows now and leaves the 10 pm one scheduled', () async {
+    await c.addSpend(amountPaise: 22000, category: 'coffee');
+    final calls = scheduler.calls;
+    await c.sendTestNotification();
+    expect(scheduler.shownNow?.title, 'Nice! You spent ₹220 of ₹300');
+    expect(scheduler.calls, calls); // the 10 pm schedule was not replaced
+    expect(scheduler.at, DateTime(2026, 11, 1, 22));
   });
 
   test('delete and undo', () async {

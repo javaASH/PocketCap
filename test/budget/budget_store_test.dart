@@ -44,6 +44,14 @@ void main() {
     expect((await store.spendsBetween(d(1), d(2))).single.id, a.id);
   });
 
+  test('remembers the chosen theme', () async {
+    expect(await store.loadThemeMode(), isNull);
+    await store.saveThemeMode('dark');
+    expect(await store.loadThemeMode(), 'dark');
+    await store.saveThemeMode('light');
+    expect(await store.loadThemeMode(), 'light');
+  });
+
   test('last closed day is the most recent one', () async {
     final st = startPeriod(settings, d(1));
     await store.save(settings, st, [

@@ -66,14 +66,14 @@ We'll know we're right when **at least 40% of test users are still tagging payme
 | # | Milestone | Outcome | Status | Plan |
 |---|---|---|---|---|
 | 1 | Budget core | User sets income, plan, bills and pay date and sees the split and today's cap; rollover works when a day closes | complete | `.claude/plans/pocketcap-budget-core.plan.md` |
-| 2 | Manual tracking | User logs spends by hand, sees "₹X left today", and gets the 10 pm summary | in-progress | `.claude/plans/pocketcap-manual-tracking.plan.md` |
-| 3 | Automatic capture | Payments from SMS and notifications trigger the "what was it?" prompt | pending | — |
+| 2 | Manual tracking | User logs spends by hand, sees "₹X left today", and gets the 10 pm summary | complete | `.claude/plans/pocketcap-manual-tracking.plan.md` |
+| 3 | Automatic capture | Payments from SMS and notifications trigger the "what was it?" prompt | in-progress | `.claude/plans/pocketcap-auto-capture.plan.md` |
 | 4 | Multiple incomes, refunds and lending | User adds incomes with spend, split or save rules; refunds go to savings; money lent to friends is tracked and cleared when repaid | pending | — |
 | 5 | History and month end | Day-by-day history; end-of-period leftover moves to savings | pending | — |
 | 6 | Premium and beta launch | Free/premium tiers live; closed test with 20–50 users on Play Store | pending | — |
 
 ## Open Questions
-- [ ] **Google Play SMS permission**: the founder will check this. Must be settled before milestone 3; if it's refused, does notification-only capture give enough coverage?
+- [x] **Google Play SMS permission** (checked 2026-11-10 from a summary of Play's policy; confirm against the official "Use of SMS or Call Log permission groups" page before submitting): "SMS-based money management" is an eligible use case, but approval is still reviewed. Needs: privacy policy, in-app prominent disclosure before the permission prompt, store listing that names payment tracking, Play Console SMS declaration with demo video. "Collecting SMS data for analytics" is **not** allowed, even with consent, so SMS-derived data must stay on the phone. M3 requests RECEIVE_SMS only (not READ_SMS), parses only bank/UPI debit and credit messages, and never stores SMS text. Notification listener remains the fallback if the declaration is refused.
 - [ ] **Premium price**: TBD, needs checking against Indian finance-app pricing and willingness to pay.
 - [ ] **Accuracy of incoming-payment guesses**: how often does the guess match what the user confirms? Measure in beta; if it's below about 80%, show the question without a suggested answer.
 - [ ] **Separate tracking for multiple incomes**: one daily cap per income, or one combined cap? Needs checking in prototype testing.
@@ -82,7 +82,8 @@ We'll know we're right when **at least 40% of test users are still tagging payme
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| Play Store refuses the SMS permission | Medium | High | Notification listener as the main fallback; manual entry; check the policy before building milestone 3 |
+| Play Store refuses the SMS permission | Medium | High | Use case is eligible ("SMS-based money management"); minimise to RECEIVE_SMS, prominent disclosure, privacy policy, demo video; notification listener + manual entry as fallback |
+| Sending SMS-derived data to a server breaks Play policy ("collecting SMS data for analytics" not allowed) | Medium | High | Keep all user data on the phone; any future statistics must be opt-in, anonymous totals, re-checked against policy first |
 | Users get tired of tagging and leave | High | High | 2-tap prompt, end-of-day summary as a daily habit, remember merchant categories (open question) |
 | Bank SMS formats vary and parsing misses payments | High | Medium | Start with top banks and UPI apps, let users report missed payments, manual fallback |
 | Users don't trust an app that reads their SMS | Medium | High | All data on-device, clear privacy promise, a screen showing exactly what is read |

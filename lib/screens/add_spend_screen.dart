@@ -2,11 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../budget/categories.dart';
 import '../budget/money.dart';
+import '../budget/spend.dart';
+import '../ui/theme.dart';
+
+final _byId = {for (final c in categories) c.id: c};
 
 class AddSpendScreen extends StatefulWidget {
-  const AddSpendScreen({super.key, required this.dailyCategories, required this.onSave});
+  const AddSpendScreen({super.key, required this.dailyCategories, required this.onSave, this.recent = const []});
 
   final Set<String> dailyCategories;
+
+  /// Recent distinct spends shown as one-tap "repeat" chips.
+  final List<Spend> recent;
   final Future<void> Function(int amountPaise, String category, String note) onSave;
 
   @override
@@ -51,6 +58,7 @@ class _AddSpendScreenState extends State<AddSpendScreen> {
   Widget _chip(Category c) => ChoiceChip(
         key: Key('cat-${c.id}'),
         label: Text('${c.icon} ${c.label}'),
+        labelStyle: chipLabelStyle(context, selected: category == c.id),
         selected: category == c.id,
         onSelected: (_) => setState(() => category = c.id),
       );
@@ -78,6 +86,22 @@ class _AddSpendScreenState extends State<AddSpendScreen> {
                 style: theme.textTheme.headlineMedium,
                 decoration: const InputDecoration(labelText: 'Amount (₹)', border: OutlineInputBorder()),
               ),
+              if (widget.recent.isNotEmpty) ...[
+                Text('Repeat a recent spend', style: theme.textTheme.titleSmall),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final r in widget.recent)
+                    ActionChip(
+                      label: Text('${_byId[r.category]?.icon ?? '•'} ${formatInr(r.amountPaise)} '
+                          '${r.note.isEmpty ? _byId[r.category]?.label ?? r.category : r.note}'),
+                      onPressed: () => setState(() {
+                        amount.text = r.amountPaise % 100 == 0 ? '${r.amountPaise ~/ 100}' : (r.amountPaise / 100).toStringAsFixed(2);
+                        category = r.category;
+                        note.text = r.note;
+                        error = null;
+                      }),
+                    ),
+                ]),
+              ],
               Text('What was it?', style: theme.textTheme.titleSmall),
               Wrap(spacing: 6, runSpacing: 6, children: daily.map(_chip).toList()),
               if (monthly.isNotEmpty) ...[
