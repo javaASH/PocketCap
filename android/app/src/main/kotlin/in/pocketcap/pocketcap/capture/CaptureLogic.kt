@@ -1,6 +1,19 @@
 package `in`.pocketcap.pocketcap.capture
 
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.abs
+
+/** How the capture receivers reach the rest of the app. Free of Android classes. */
+object CaptureEvents {
+    /** Queue writes run here, off the main thread and one at a time, so an SMS and an app
+     *  notification for the same payment never race each other into the database. */
+    val executor: ExecutorService = Executors.newSingleThreadExecutor()
+
+    /** Set by MainActivity while a Flutter engine is alive: tells Dart to reload the To-tag list. */
+    @Volatile
+    var onChanged: (() -> Unit)? = null
+}
 
 /** Decisions for captured payments, kept free of Android classes so they can be unit-tested. */
 object CaptureLogic {

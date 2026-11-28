@@ -25,6 +25,7 @@ object Capture {
         val queue = CaptureQueue(context)
         val id = queue.add(payment, atMs) ?: return Unit.also { Log.i(LOG_TAG, "not saved (duplicate or app not set up)") }
         TagPrompt.show(context, id, payment, CaptureLogic.promptCategories(queue.rememberedCategory(payment.merchant), queue.dailyCategories()))
+        CaptureEvents.onChanged?.invoke() // an open app shows it in To-tag right away
     }
 }
 
@@ -76,7 +77,15 @@ class TagActionReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(TagPrompt.EXTRA_ID, -1)
         val category = intent.getStringExtra(TagPrompt.EXTRA_CATEGORY) ?: return
         if (id < 0) return
-        CaptureQueue(context).tag(id, category)
-        context.getSystemService(NotificationManager::class.java).cancel(TagPrompt.notificationId(id))
+        val pending = goAsync()
+        CaptureEvents.executor.execute {
+            try {
+                CaptureQueue(context).tag(id, category)
+                context.getSystemService(NotificationManager::class.java).cancel(TagPrompt.notificationId(id))
+                CaptureEvents.onChanged?.invoke() // an open app imports it as a spend right away
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

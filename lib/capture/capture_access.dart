@@ -16,6 +16,14 @@ abstract class CaptureAccess {
 class PlatformCaptureAccess implements CaptureAccess {
   static const _channel = MethodChannel('pocketcap/capture');
 
+  /// [onCapturedChanged] runs when a payment is captured or tagged while the app is running
+  /// (sent by MainActivity.kt), so the To-tag list updates without reopening the app.
+  static void listen(void Function() onCapturedChanged) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'capturedChanged') onCapturedChanged();
+    });
+  }
+
   // Any platform failure reads as "off": the app keeps working with manual entry.
   @override
   Future<CaptureAccessState> status() async {

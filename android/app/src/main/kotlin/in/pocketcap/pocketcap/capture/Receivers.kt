@@ -14,9 +14,17 @@ class SmsReceiver : BroadcastReceiver() {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
         // Long SMS arrive in several parts from the same sender.
-        parts.groupBy { it.originatingAddress }.values.forEach { msgs ->
-            val body = msgs.joinToString("") { it.messageBody ?: "" }
-            Capture.handle(context, PaymentParser.parseSms(body), System.currentTimeMillis())
+        val bodies = parts.groupBy { it.originatingAddress }.values.map { msgs -> msgs.joinToString("") { it.messageBody ?: "" } }
+        val atMs = System.currentTimeMillis()
+        // Off the main thread: the queue write may retry while the open app holds the database.
+        // goAsync keeps the process alive until the write is done.
+        val pending = goAsync()
+        CaptureEvents.executor.execute {
+            try {
+                bodies.forEach { Capture.handle(context, PaymentParser.parseSms(it), atMs) }
+            } finally {
+                pending.finish()
+            }
         }
     }
 }
@@ -28,6 +36,8 @@ class PaymentNotificationListener : NotificationListenerService() {
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-        Capture.handle(this, PaymentParser.parseAppNotification(sbn.packageName, title, text), System.currentTimeMillis())
+        val from = sbn.packageName
+        val atMs = System.currentTimeMillis()
+        CaptureEvents.executor.execute { Capture.handle(this, PaymentParser.parseAppNotification(from, title, text), atMs) }
     }
 }

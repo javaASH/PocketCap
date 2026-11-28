@@ -21,12 +21,20 @@ class CaptureQueue(private val context: Context) {
     private fun <T> withDb(block: (SQLiteDatabase) -> T): T? {
         val file = context.getDatabasePath("pocketcap.db")
         if (!file.exists()) return null
-        return try {
-            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use(block)
-        } catch (e: Exception) {
-            Log.w(TAG, "capture database unavailable", e) // e.g. app not yet upgraded to v3; the payment can be added by hand
-            null
+        // The open app may hold the write lock for a moment; retrying beats losing the payment.
+        // Runs on CaptureEvents.executor, never the main thread, so the sleeps cost nothing visible.
+        repeat(ATTEMPTS) { attempt ->
+            try {
+                return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use(block)
+            } catch (e: Exception) {
+                if (attempt == ATTEMPTS - 1) {
+                    Log.w(TAG, "capture database unavailable", e) // e.g. app not yet upgraded to v3; the payment can be added by hand
+                } else {
+                    Thread.sleep(RETRY_WAIT_MS)
+                }
+            }
         }
+        return null
     }
 
     /** Saves a payment and returns its id, or null if it's a duplicate or there's nowhere to save it. */
@@ -75,6 +83,8 @@ class CaptureQueue(private val context: Context) {
 
     private companion object {
         const val TAG = "PocketCapCapture"
+        const val ATTEMPTS = 3
+        const val RETRY_WAIT_MS = 250L
         // Same normalisation as BudgetStore._merchantKey in Dart.
         fun merchantKey(m: String) = m.trim().lowercase().replace(Regex("""\s+"""), " ")
     }

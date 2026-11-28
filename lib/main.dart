@@ -45,6 +45,8 @@ class _PocketCapAppState extends State<PocketCapApp> {
     if (mounted && saved != _themeMode) setState(() => _themeMode = saved);
     final c = BudgetController(store, scheduler: scheduler);
     await c.load();
+    // A payment captured or tagged while the app is open shows up without reopening it.
+    PlatformCaptureAccess.listen(() => c.refresh());
     _lifecycle.hashCode; // create the listener once data is loaded
     return _controller = c;
   }
