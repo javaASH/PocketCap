@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 import '../capture/captured.dart';
 import '../notifications/day_end_notifier.dart';
 import 'budget_engine.dart';
 import 'budget_store.dart';
+import 'categories.dart';
 import 'day_summary.dart';
 import 'pay_period.dart';
 import 'spend.dart';
@@ -29,12 +30,16 @@ class BudgetController extends ChangeNotifier {
   /// Remembered category per To-tag payment id, loaded with the list so the tag sheet draws instantly.
   Map<int, String> suggestions = {};
 
+  /// Tags the user made themselves, shown after the built-in ones.
+  List<Category> customCategories = [];
+
+  /// Built-in categories first, then the user's own tags.
+  List<Category> get allCategories => [...categories, ...customCategories];
+
   DateTime get today => dateOnly(_now());
   Set<String> get _daily => settings?.dailyCategories ?? const {};
 
-  List<Spend> get todaySpends => [
-        if (state != null) ..._periodSpends.where((s) => s.day == state!.day),
-      ];
+  List<Spend> get todaySpends => [if (state != null) ..._periodSpends.where((s) => s.day == state!.day)];
   int get spentToday => dailySpent(todaySpends, _daily);
   int get leftToday => (state?.cap ?? 0) - spentToday;
   int get needsSpentThisPeriod => needsSpent(_periodSpends, _daily);
@@ -74,7 +79,24 @@ class BudgetController extends ChangeNotifier {
     settings = await _store.loadSettings();
     state = await _store.loadState();
     captureIntroSeen = await _store.flag(_captureIntro);
+    customCategories = await _store.loadCustomCategories();
     await refresh();
+  }
+
+  /// A new tag of the user's own, kept for future use. It counts in the daily cap,
+  /// so the plan screen can untick it later. Settings are saved without rebasing the day.
+  Future<Category> createCategory(String label) async {
+    final cat = newCustomCategory(label, allCategories);
+    await _store.saveCustomCategories([...customCategories, cat]);
+    customCategories = [...customCategories, cat];
+    final s = settings, st = state;
+    if (s != null && st != null) {
+      final next = s.copyWith(dailyCategories: {...s.dailyCategories, cat.id});
+      await _store.save(next, st, const [], const []);
+      settings = next;
+    }
+    notifyListeners();
+    return cat;
   }
 
   /// Closes days that passed since the app was last open, using the real spends.
@@ -111,23 +133,24 @@ class BudgetController extends ChangeNotifier {
 
   /// A captured payment as a spend. Its own day, unless that day has already closed:
   /// shortcut: closed days are never recalculated, so a late tag counts today (revisit with M5 history edits).
-  Spend _spendFor(Captured cap, String category) {
+  Spend _spendFor(Captured cap, String category, {String note = ''}) {
     final own = dateOnly(cap.capturedAt);
     final st = state;
     return Spend(
       day: st != null && own.isBefore(st.day) ? st.day : own,
       amountPaise: cap.amountPaise,
       category: category,
-      note: cap.merchant ?? '',
+      note: note.isNotEmpty ? note : cap.merchant ?? '',
       createdAt: cap.capturedAt,
     );
   }
 
   /// "What was it?" answered in the app: becomes a spend, and the merchant is remembered.
-  Future<void> tagCaptured(Captured cap, String category) async {
+  /// [note] is the user's own words; empty keeps the merchant name.
+  Future<void> tagCaptured(Captured cap, String category, {String note = ''}) async {
     if (state != null && state!.day.isBefore(today)) await refresh(); // app stayed open past midnight
     if (cap.merchant != null) await _store.rememberMerchant(cap.merchant!, category);
-    final spend = await _store.importCaptured(cap.id, _spendFor(cap, category));
+    final spend = await _store.importCaptured(cap.id, _spendFor(cap, category, note: note));
     toTag = toTag.where((c) => c.id != cap.id).toList();
     if (spend.day == state?.day) _periodSpends = [..._periodSpends, spend];
     await _schedule();
@@ -142,8 +165,7 @@ class BudgetController extends ChangeNotifier {
   }
 
   /// The category last used for this merchant, to pre-select it.
-  Future<String?> suggestedCategory(Captured cap) async =>
-      cap.merchant == null ? null : _store.merchantCategory(cap.merchant!);
+  Future<String?> suggestedCategory(Captured cap) async => cap.merchant == null ? null : _store.merchantCategory(cap.merchant!);
 
   /// Last few distinct spends, for one-tap repeat on the Add spend screen.
   Future<List<Spend>> recentSpends() => _store.recentSpends(limit: 5);
@@ -164,7 +186,8 @@ class BudgetController extends ChangeNotifier {
     if (amountPaise <= 0) throw ArgumentError.value(amountPaise, 'amountPaise', 'must be above 0');
     if (state != null && state!.day.isBefore(today)) await refresh(); // app stayed open past midnight
     final saved = await _store.addSpend(
-        Spend(day: state?.day ?? today, amountPaise: amountPaise, category: category, note: note, createdAt: _now()));
+      Spend(day: state?.day ?? today, amountPaise: amountPaise, category: category, note: note, createdAt: _now()),
+    );
     _periodSpends = [..._periodSpends, saved];
     await _schedule();
     notifyListeners();

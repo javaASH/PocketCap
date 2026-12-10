@@ -81,8 +81,8 @@ class _PocketCapAppState extends State<PocketCapApp> {
           child: snap.hasError
               ? _LoadError(key: const ValueKey('error'), onRetry: () => setState(() => _ready = _open()))
               : snap.data == null
-                  ? const SplashScreen(key: ValueKey('splash'))
-                  : _Home(key: const ValueKey('home'), c: snap.data!, onToggleTheme: _toggleTheme),
+              ? const SplashScreen(key: ValueKey('splash'))
+              : _Home(key: const ValueKey('home'), c: snap.data!, onToggleTheme: _toggleTheme),
         ),
       ),
     );
@@ -96,39 +96,45 @@ class _Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: c,
-        builder: (context, _) {
-          final s = c.settings;
-          if (s == null || c.state == null) return PlanScreen(onSave: c.saveSettings);
-          // First launch: explain and ask for tracking permissions once, right after the plan.
-          if (!c.captureIntroSeen) {
-            return CaptureSetupScreen(access: PlatformCaptureAccess(), onContinue: c.finishCaptureIntro);
-          }
-          void push(Widget Function(BuildContext) page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
-          return TodayScreen(
-            c: c,
-            onAddSpend: () async {
-              final recent = await c.recentSpends();
-              if (!context.mounted) return;
-              push((_) => AddSpendScreen(
-                    dailyCategories: s.dailyCategories,
-                    recent: recent,
-                    onSave: (amount, cat, note) => c.addSpend(amountPaise: amount, category: cat, note: note),
-                  ));
-            },
-            onDayEnd: () => push((_) => DayEndScreen(c: c)),
-            onCaptureSetup: () => push((_) => CaptureSetupScreen(access: PlatformCaptureAccess())),
-            onToggleTheme: onToggleTheme,
-            onEditPlan: () => push((route) => PlanScreen(
-                  initial: s,
-                  onSave: (next) async {
-                    await c.saveSettings(next);
-                    if (route.mounted) Navigator.of(route).pop();
-                  },
-                )),
+    listenable: c,
+    builder: (context, _) {
+      final s = c.settings;
+      if (s == null || c.state == null) return PlanScreen(onSave: c.saveSettings);
+      // First launch: explain and ask for tracking permissions once, right after the plan.
+      if (!c.captureIntroSeen) {
+        return CaptureSetupScreen(access: PlatformCaptureAccess(), onContinue: c.finishCaptureIntro);
+      }
+      void push(Widget Function(BuildContext) page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
+      return TodayScreen(
+        c: c,
+        onAddSpend: () async {
+          final recent = await c.recentSpends();
+          if (!context.mounted) return;
+          push(
+            (_) => AddSpendScreen(
+              dailyCategories: s.dailyCategories,
+              all: c.allCategories,
+              recent: recent,
+              onSave: (amount, cat, note) => c.addSpend(amountPaise: amount, category: cat, note: note),
+            ),
           );
         },
+        onDayEnd: () => push((_) => DayEndScreen(c: c)),
+        onCaptureSetup: () => push((_) => CaptureSetupScreen(access: PlatformCaptureAccess())),
+        onToggleTheme: onToggleTheme,
+        onEditPlan: () => push(
+          (route) => PlanScreen(
+            initial: s,
+            all: c.allCategories,
+            onSave: (next) async {
+              await c.saveSettings(next);
+              if (route.mounted) Navigator.of(route).pop();
+            },
+          ),
+        ),
       );
+    },
+  );
 }
 
 class _LoadError extends StatelessWidget {
@@ -137,14 +143,18 @@ class _LoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
-              Text("PocketCap couldn't open your data.", style: Theme.of(context).textTheme.titleMedium),
-              FilledButton(onPressed: onRetry, child: const Text('Try again')),
-            ]),
-          ),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Text("PocketCap couldn't open your data.", style: Theme.of(context).textTheme.titleMedium),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

@@ -24,11 +24,14 @@ const _bucketLabel = {
 };
 
 class PlanScreen extends StatefulWidget {
-  const PlanScreen({super.key, this.initial, required this.onSave, this.now = DateTime.now});
+  const PlanScreen({super.key, this.initial, required this.onSave, this.now = DateTime.now, this.all = categories});
 
   final Settings? initial;
   final Future<void> Function(Settings) onSave;
   final DateTime Function() now;
+
+  /// Every category shown in the daily-cap picker: built-ins plus the user's own tags.
+  final List<Category> all;
 
   @override
   State<PlanScreen> createState() => _PlanScreenState();
@@ -39,12 +42,13 @@ class _PlanScreenState extends State<PlanScreen> {
   late final income = TextEditingController(text: init == null ? '' : '${init!.incomePaise ~/ 100}');
   late final fixed = TextEditingController(text: init == null ? '' : '${init!.fixedBillsPaise ~/ 100}');
   late PlanKind kind = presets.entries
-      .firstWhere((e) => _samePct(e.value, init?.percentages ?? presets[PlanKind.starter]!),
-          orElse: () => const MapEntry(PlanKind.custom, {}))
+      .firstWhere(
+        (e) => _samePct(e.value, init?.percentages ?? presets[PlanKind.starter]!),
+        orElse: () => const MapEntry(PlanKind.custom, {}),
+      )
       .key;
   late final pct = {
-    for (final b in Bucket.values)
-      b: TextEditingController(text: '${(init?.percentages ?? presets[PlanKind.starter]!)[b] ?? 0}')
+    for (final b in Bucket.values) b: TextEditingController(text: '${(init?.percentages ?? presets[PlanKind.starter]!)[b] ?? 0}'),
   };
   late int payDay = init?.payDay ?? 1;
   late Set<String> daily = {...(init?.dailyCategories ?? defaultDailyCategories)};
@@ -61,9 +65,8 @@ class _PlanScreenState extends State<PlanScreen> {
     super.dispose();
   }
 
-  Percentages get _percentages => kind == PlanKind.custom
-      ? {for (final b in Bucket.values) b: int.tryParse(pct[b]!.text.trim()) ?? 0}
-      : presets[kind]!;
+  Percentages get _percentages =>
+      kind == PlanKind.custom ? {for (final b in Bucket.values) b: int.tryParse(pct[b]!.text.trim()) ?? 0} : presets[kind]!;
 
   int? get _incomePaise {
     final v = parseRupees(income.text);
@@ -73,38 +76,39 @@ class _PlanScreenState extends State<PlanScreen> {
   int? get _fixedPaise => fixed.text.trim().isEmpty ? 0 : parseRupees(fixed.text);
 
   List<String> get _errors => [
-        if (_incomePaise == null) _salaryMissing,
-        ?validatePercentages(_percentages),
-        if (_fixedPaise == null) 'Enter fixed bills as a number, or leave it empty.',
-        if (daily.isEmpty) 'Pick at least one category for the daily cap.',
-      ];
+    if (_incomePaise == null) _salaryMissing,
+    ?validatePercentages(_percentages),
+    if (_fixedPaise == null) 'Enter fixed bills as a number, or leave it empty.',
+    if (daily.isEmpty) 'Pick at least one category for the daily cap.',
+  ];
 
   void _pickPlan(PlanKind k) => setState(() {
-        if (k == PlanKind.custom && kind != PlanKind.custom) {
-          final from = presets[kind]!; // start the custom split from the plan they had
-          for (final b in Bucket.values) {
-            pct[b]!.text = '${from[b]}';
-          }
-        }
-        kind = k;
-      });
+    if (k == PlanKind.custom && kind != PlanKind.custom) {
+      final from = presets[kind]!; // start the custom split from the plan they had
+      for (final b in Bucket.values) {
+        pct[b]!.text = '${from[b]}';
+      }
+    }
+    kind = k;
+  });
 
   Future<void> _save() async {
     setState(() => tried = true);
     if (_errors.isNotEmpty) return;
     setState(() => saving = true);
     try {
-      await widget.onSave(Settings(
-        incomePaise: _incomePaise!,
-        percentages: _percentages,
-        fixedBillsPaise: _fixedPaise!,
-        payDay: payDay,
-        dailyCategories: daily,
-      ));
+      await widget.onSave(
+        Settings(
+          incomePaise: _incomePaise!,
+          percentages: _percentages,
+          fixedBillsPaise: _fixedPaise!,
+          payDay: payDay,
+          dailyCategories: daily,
+        ),
+      );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Your plan wasn\'t saved. Try again.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your plan wasn\'t saved. Try again.')));
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -140,14 +144,18 @@ class _PlanScreenState extends State<PlanScreen> {
                   // Marigold text on white is hard to read, so selection shows as a marigold border instead.
                   shape: kind == k
                       ? RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22), side: BorderSide(color: theme.colorScheme.primary, width: 2))
+                          borderRadius: BorderRadius.circular(22),
+                          side: BorderSide(color: theme.colorScheme.primary, width: 2),
+                        )
                       : null,
                   child: ListTile(
                     key: Key('plan-${k.name}'),
                     selected: kind == k,
                     selectedColor: theme.colorScheme.onSurface,
-                    leading: Icon(kind == k ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                        color: kind == k ? theme.colorScheme.primary : null),
+                    leading: Icon(
+                      kind == k ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      color: kind == k ? theme.colorScheme.primary : null,
+                    ),
                     title: Text(_planInfo[k]!.$1),
                     subtitle: Text(_planInfo[k]!.$2),
                     onTap: () => _pickPlan(k),
@@ -198,7 +206,7 @@ class _PlanScreenState extends State<PlanScreen> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final c in categories)
+                  for (final c in widget.all)
                     FilterChip(
                       label: Text('${c.icon} ${c.label}'),
                       labelStyle: chipLabelStyle(context, selected: daily.contains(c.id)),
@@ -240,7 +248,8 @@ class _Preview extends StatelessWidget {
     final period = periodFor(payDay, today);
     final left = period.daysLeft(today);
     final life = split[Bucket.lifestyle]!;
-    final cap = 'Daily cap: ${formatInr(life ~/ left)} a day'
+    final cap =
+        'Daily cap: ${formatInr(life ~/ left)} a day'
         '${left < period.totalDays ? ' (your ${formatInr(life)} lifestyle budget spread over the $left days left until payday)' : ''}';
 
     return Column(
@@ -249,10 +258,15 @@ class _Preview extends StatelessWidget {
       children: [
         for (final b in Bucket.values)
           if ((pct[b] ?? 0) > 0)
-            Row(children: [
-              Expanded(child: Text('${_bucketLabel[b]} (${pct[b]}%)')),
-              Text(formatInr(split[b]!), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
-            ]),
+            Row(
+              children: [
+                Expanded(child: Text('${_bucketLabel[b]} (${pct[b]}%)')),
+                Text(
+                  formatInr(split[b]!),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ],
+            ),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: theme.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
