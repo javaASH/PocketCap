@@ -49,3 +49,6 @@ app.*.map.json
 
 # Git Bash crash dumps
 *.stackdump
+
+# Local phone database backups (user financial data - never commit)
+.phone-backup/
