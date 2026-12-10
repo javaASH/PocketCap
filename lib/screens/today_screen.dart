@@ -60,8 +60,18 @@ class TodayScreen extends StatelessWidget {
     final spends = c.todaySpends.reversed.toList(); // newest first
     final day = state.day;
 
-    return Scaffold(
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(image: AssetImage('assets/images/home_bg.png'), fit: BoxFit.cover),
+      ),
+      child: Theme(
+        // Panels let a little of the background image show through.
+        data: theme.copyWith(cardTheme: theme.cardTheme.copyWith(color: scheme.surface.withValues(alpha: 0.86))),
+        child: Scaffold(
+      // The scaffold colour acts as a scrim over the image: text stays readable, image stays visible.
+      backgroundColor: theme.scaffoldBackgroundColor.withValues(alpha: dark ? 0.30 : 0.78),
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         titleSpacing: 16,
         title: Row(spacing: 10, children: [
           PocketCapLogo(size: 30, coin: dark ? Brand.cream : Brand.navy, stitch: dark ? Brand.navy : Brand.cream),
@@ -182,6 +192,8 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
         ),
       ),
     );
