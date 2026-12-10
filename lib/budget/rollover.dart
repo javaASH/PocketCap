@@ -8,13 +8,7 @@ class DayResult {
 /// Closes a day (all amounts in paise). Leftover carries to tomorrow, overspend comes off
 /// tomorrow; tomorrow never drops below half the base, and anything below that floor is
 /// spread over the days after tomorrow. [daysLeft] counts days after today in the period.
-DayResult closeDay({
-  required int base,
-  required int cap,
-  required int spent,
-  required int remaining,
-  required int daysLeft,
-}) {
+DayResult closeDay({required int base, required int cap, required int spent, required int remaining, required int daysLeft}) {
   if (daysLeft <= 0) return DayResult(next: 0, base: base, spread: 0);
   var next = base + cap - spent;
   var spread = 0;

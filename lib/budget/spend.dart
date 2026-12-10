@@ -8,8 +8,7 @@ class Spend {
   final String note;
   final DateTime createdAt;
 
-  Spend withId(int id) =>
-      Spend(id: id, day: day, amountPaise: amountPaise, category: category, note: note, createdAt: createdAt);
+  Spend withId(int id) => Spend(id: id, day: day, amountPaise: amountPaise, category: category, note: note, createdAt: createdAt);
 }
 
 int dailySpent(Iterable<Spend> spends, Set<String> daily) =>

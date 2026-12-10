@@ -14,13 +14,15 @@ void main() {
   test('the first-launch tracking screen is shown once, and remembered', () async {
     var c = BudgetController(store, now: () => DateTime(2026, 11, 1, 9));
     await c.load();
-    await c.saveSettings(Settings(
-      incomePaise: 3000000,
-      percentages: presets[PlanKind.starter]!,
-      fixedBillsPaise: 0,
-      payDay: 1,
-      dailyCategories: const {'coffee'},
-    ));
+    await c.saveSettings(
+      Settings(
+        incomePaise: 3000000,
+        percentages: presets[PlanKind.starter]!,
+        fixedBillsPaise: 0,
+        payDay: 1,
+        dailyCategories: const {'coffee'},
+      ),
+    );
     expect(c.captureIntroSeen, isFalse);
 
     await c.finishCaptureIntro();

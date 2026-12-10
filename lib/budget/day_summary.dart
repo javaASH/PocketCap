@@ -28,24 +28,30 @@ DaySummary daySummary({
   final title = spent == 0
       ? 'No spends logged today'
       : over
-          ? 'You spent ${formatInr(spent)}, ${formatInr(spent - cap)} over your cap'
-          : 'Nice! You spent ${formatInr(spent)} of ${formatInr(cap)}';
+      ? 'You spent ${formatInr(spent)}, ${formatInr(spent - cap)} over your cap'
+      : 'Nice! You spent ${formatInr(spent)} of ${formatInr(cap)}';
 
   final lines = <String>[];
   if (spent == 0) {
     lines.add("Spent something? Add it in PocketCap so tomorrow's cap is right.");
   } else {
-    lines.add(breakdown.entries.map((e) {
-      final c = _byId[e.key];
-      return '${c?.icon ?? '•'} ${formatInr(e.value)} ${(c?.label ?? e.key).toLowerCase()}';
-    }).join(' · '));
+    lines.add(
+      breakdown.entries
+          .map((e) {
+            final c = _byId[e.key];
+            return '${c?.icon ?? '•'} ${formatInr(e.value)} ${(c?.label ?? e.key).toLowerCase()}';
+          })
+          .join(' · '),
+    );
     if (!over) lines.add('${formatInr(cap - spent)} under your cap${lastDay ? '.' : ', added to tomorrow.'}');
   }
 
   if (lastDay) {
-    lines.add(lifestyleLeft == null
-        ? 'Payday tomorrow. Leftover lifestyle money moves to savings.'
-        : 'Payday tomorrow. ${formatInr(lifestyleLeft < 0 ? 0 : lifestyleLeft)} lifestyle left moves to savings.');
+    lines.add(
+      lifestyleLeft == null
+          ? 'Payday tomorrow. Leftover lifestyle money moves to savings.'
+          : 'Payday tomorrow. ${formatInr(lifestyleLeft < 0 ? 0 : lifestyleLeft)} lifestyle left moves to savings.',
+    );
   } else {
     lines.add("Tomorrow's cap: ${formatInr(next)}");
     if (spread > 0) lines.add('${formatInr(spread)} more is spread over the rest of the period, so no day drops to zero.');

@@ -4,14 +4,10 @@ import 'package:pocketcap/budget/plan.dart';
 void main() {
   group('presets', () {
     test('Starter is 50/30/20', () {
-      expect(presets[PlanKind.starter], {
-        Bucket.needs: 50, Bucket.lifestyle: 30, Bucket.savings: 20, Bucket.goals: 0, Bucket.giving: 0,
-      });
+      expect(presets[PlanKind.starter], {Bucket.needs: 50, Bucket.lifestyle: 30, Bucket.savings: 20, Bucket.goals: 0, Bucket.giving: 0});
     });
     test('Wealth Builder is 40/20/25/10/5', () {
-      expect(presets[PlanKind.wealth], {
-        Bucket.needs: 40, Bucket.lifestyle: 20, Bucket.savings: 25, Bucket.goals: 10, Bucket.giving: 5,
-      });
+      expect(presets[PlanKind.wealth], {Bucket.needs: 40, Bucket.lifestyle: 20, Bucket.savings: 25, Bucket.goals: 10, Bucket.giving: 5});
     });
     test('every preset adds up to 100', () {
       for (final p in presets.values) {
@@ -21,8 +17,13 @@ void main() {
   });
 
   group('validatePercentages', () {
-    Percentages pct(int n, int l, int s, int g, int v) =>
-        {Bucket.needs: n, Bucket.lifestyle: l, Bucket.savings: s, Bucket.goals: g, Bucket.giving: v};
+    Percentages pct(int n, int l, int s, int g, int v) => {
+      Bucket.needs: n,
+      Bucket.lifestyle: l,
+      Bucket.savings: s,
+      Bucket.goals: g,
+      Bucket.giving: v,
+    };
 
     test('accepts a custom split that adds up to 100', () {
       expect(validatePercentages(pct(55, 25, 20, 0, 0)), isNull);

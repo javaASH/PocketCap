@@ -26,7 +26,9 @@ void main() {
   tearDown(() => store.close());
 
   test('adds spends and reads them back by day, oldest first', () async {
-    final a = await store.addSpend(Spend(day: d(1), amountPaise: 18000, category: 'coffee', note: 'Cold brew', createdAt: DateTime(2026, 11, 1, 9)));
+    final a = await store.addSpend(
+      Spend(day: d(1), amountPaise: 18000, category: 'coffee', note: 'Cold brew', createdAt: DateTime(2026, 11, 1, 9)),
+    );
     await store.addSpend(Spend(day: d(1), amountPaise: 24000, category: 'commute', createdAt: DateTime(2026, 11, 1, 18)));
     await store.addSpend(Spend(day: d(2), amountPaise: 5000, category: 'coffee', createdAt: DateTime(2026, 11, 2, 9)));
     expect(a.id, isNotNull);
@@ -68,14 +70,22 @@ void main() {
     final path = '${dir.path}/pocketcap.db';
     final st = startPeriod(settings, d(1));
     // Exactly the v1 schema from milestone 1.
-    final v1 = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(version: 1, onCreate: (db, _) async {
-      await db.execute('CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-      await db.execute('CREATE TABLE day_close (day TEXT PRIMARY KEY, cap INTEGER NOT NULL, spent INTEGER NOT NULL, '
-          'next INTEGER NOT NULL, spread INTEGER NOT NULL)');
-      await db.execute('CREATE TABLE period_end (start TEXT PRIMARY KEY, end_day TEXT NOT NULL, leftover INTEGER NOT NULL)');
-      await db.insert('kv', {'key': 'settings', 'value': jsonEncode(settings.toJson())});
-      await db.insert('kv', {'key': 'state', 'value': jsonEncode(st.toJson())});
-    }));
+    final v1 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute('CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+          await db.execute(
+            'CREATE TABLE day_close (day TEXT PRIMARY KEY, cap INTEGER NOT NULL, spent INTEGER NOT NULL, '
+            'next INTEGER NOT NULL, spread INTEGER NOT NULL)',
+          );
+          await db.execute('CREATE TABLE period_end (start TEXT PRIMARY KEY, end_day TEXT NOT NULL, leftover INTEGER NOT NULL)');
+          await db.insert('kv', {'key': 'settings', 'value': jsonEncode(settings.toJson())});
+          await db.insert('kv', {'key': 'state', 'value': jsonEncode(st.toJson())});
+        },
+      ),
+    );
     await v1.close();
 
     final upgraded = await BudgetStore.open(path: path, factory: databaseFactoryFfi);

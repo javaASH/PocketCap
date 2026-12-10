@@ -76,21 +76,34 @@ void main() {
     );
     final st = startPeriod(settings, d(1));
     // Exactly the v2 schema from milestone 2.
-    final v2 = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(version: 2, onCreate: (db, _) async {
-      await db.execute('CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
-      await db.execute('CREATE TABLE day_close (day TEXT PRIMARY KEY, cap INTEGER NOT NULL, spent INTEGER NOT NULL, '
-          'next INTEGER NOT NULL, spread INTEGER NOT NULL)');
-      await db.execute('CREATE TABLE period_end (start TEXT PRIMARY KEY, end_day TEXT NOT NULL, leftover INTEGER NOT NULL)');
-      await db.execute('CREATE TABLE spend (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, '
-          'amount_paise INTEGER NOT NULL CHECK (amount_paise > 0), category TEXT NOT NULL, '
-          "note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)");
-      await db.insert('kv', {'key': 'settings', 'value': jsonEncode(settings.toJson())});
-      await db.insert('kv', {'key': 'state', 'value': jsonEncode(st.toJson())});
-      await db.insert('spend', {
-        'day': d(1).toIso8601String(), 'amount_paise': 18000, 'category': 'coffee', 'note': 'Cold brew',
-        'created_at': DateTime(2026, 11, 1, 9).toIso8601String(),
-      });
-    }));
+    final v2 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, _) async {
+          await db.execute('CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+          await db.execute(
+            'CREATE TABLE day_close (day TEXT PRIMARY KEY, cap INTEGER NOT NULL, spent INTEGER NOT NULL, '
+            'next INTEGER NOT NULL, spread INTEGER NOT NULL)',
+          );
+          await db.execute('CREATE TABLE period_end (start TEXT PRIMARY KEY, end_day TEXT NOT NULL, leftover INTEGER NOT NULL)');
+          await db.execute(
+            'CREATE TABLE spend (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, '
+            'amount_paise INTEGER NOT NULL CHECK (amount_paise > 0), category TEXT NOT NULL, '
+            "note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)",
+          );
+          await db.insert('kv', {'key': 'settings', 'value': jsonEncode(settings.toJson())});
+          await db.insert('kv', {'key': 'state', 'value': jsonEncode(st.toJson())});
+          await db.insert('spend', {
+            'day': d(1).toIso8601String(),
+            'amount_paise': 18000,
+            'category': 'coffee',
+            'note': 'Cold brew',
+            'created_at': DateTime(2026, 11, 1, 9).toIso8601String(),
+          });
+        },
+      ),
+    );
     await v2.close();
 
     final upgraded = await BudgetStore.open(path: path, factory: databaseFactoryFfi);

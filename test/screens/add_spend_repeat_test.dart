@@ -10,15 +10,17 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    await t.pumpWidget(MaterialApp(
-      home: AddSpendScreen(
-        dailyCategories: const {'coffee', 'food'},
-        recent: [
-          Spend(day: DateTime.utc(2026, 11, 1), amountPaise: 6000, category: 'coffee', note: 'Chai', createdAt: DateTime(2026, 11, 1, 9)),
-        ],
-        onSave: (amount, cat, note) async => saved = (amount, cat, note),
+    await t.pumpWidget(
+      MaterialApp(
+        home: AddSpendScreen(
+          dailyCategories: const {'coffee', 'food'},
+          recent: [
+            Spend(day: DateTime.utc(2026, 11, 1), amountPaise: 6000, category: 'coffee', note: 'Chai', createdAt: DateTime(2026, 11, 1, 9)),
+          ],
+          onSave: (amount, cat, note) async => saved = (amount, cat, note),
+        ),
       ),
-    ));
+    );
 
     expect(find.text('Repeat a recent spend'), findsOneWidget);
     await t.tap(find.text('☕ ₹60 Chai'));
@@ -32,7 +34,11 @@ void main() {
   });
 
   testWidgets('no repeat section when there are no recent spends', (t) async {
-    await t.pumpWidget(MaterialApp(home: AddSpendScreen(dailyCategories: const {'coffee'}, onSave: (_, _, _) async {})));
+    await t.pumpWidget(
+      MaterialApp(
+        home: AddSpendScreen(dailyCategories: const {'coffee'}, onSave: (_, _, _) async {}),
+      ),
+    );
     expect(find.text('Repeat a recent spend'), findsNothing);
   });
 }

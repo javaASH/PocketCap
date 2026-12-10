@@ -11,12 +11,14 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    await t.pumpWidget(MaterialApp(
-      home: AddSpendScreen(
-        dailyCategories: const {'coffee', 'food', 'commute'},
-        onSave: (amount, cat, note) async => saved = (amount, cat, note),
+    await t.pumpWidget(
+      MaterialApp(
+        home: AddSpendScreen(
+          dailyCategories: const {'coffee', 'food', 'commute'},
+          onSave: (amount, cat, note) async => saved = (amount, cat, note),
+        ),
       ),
-    ));
+    );
   }
 
   testWidgets('saves amount in paise, category and trimmed note', (t) async {

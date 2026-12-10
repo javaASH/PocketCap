@@ -28,20 +28,20 @@ class Settings {
       );
 
   Map<String, Object> toJson() => {
-        'incomePaise': incomePaise,
-        'percentages': {for (final e in percentages.entries) e.key.name: e.value},
-        'fixedBillsPaise': fixedBillsPaise,
-        'payDay': payDay,
-        'dailyCategories': dailyCategories.toList(),
-      };
+    'incomePaise': incomePaise,
+    'percentages': {for (final e in percentages.entries) e.key.name: e.value},
+    'fixedBillsPaise': fixedBillsPaise,
+    'payDay': payDay,
+    'dailyCategories': dailyCategories.toList(),
+  };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
-        incomePaise: j['incomePaise'] as int,
-        percentages: {for (final b in Bucket.values) b: (j['percentages'] as Map)[b.name] as int? ?? 0},
-        fixedBillsPaise: j['fixedBillsPaise'] as int,
-        payDay: j['payDay'] as int,
-        dailyCategories: {...(j['dailyCategories'] as List).cast<String>()},
-      );
+    incomePaise: j['incomePaise'] as int,
+    percentages: {for (final b in Bucket.values) b: (j['percentages'] as Map)[b.name] as int? ?? 0},
+    fixedBillsPaise: j['fixedBillsPaise'] as int,
+    payDay: j['payDay'] as int,
+    dailyCategories: {...(j['dailyCategories'] as List).cast<String>()},
+  );
 }
 
 /// Where the budget stands on [day] (the current, not yet closed day).
@@ -54,20 +54,20 @@ class BudgetState {
   final int lifeSpent; // daily-cap spending in this period before [day]
 
   Map<String, Object> toJson() => {
-        'periodStart': periodStart.toIso8601String(),
-        'day': day.toIso8601String(),
-        'base': base,
-        'cap': cap,
-        'lifeSpent': lifeSpent,
-      };
+    'periodStart': periodStart.toIso8601String(),
+    'day': day.toIso8601String(),
+    'base': base,
+    'cap': cap,
+    'lifeSpent': lifeSpent,
+  };
 
   factory BudgetState.fromJson(Map<String, dynamic> j) => BudgetState(
-        periodStart: DateTime.parse(j['periodStart'] as String),
-        day: DateTime.parse(j['day'] as String),
-        base: j['base'] as int,
-        cap: j['cap'] as int,
-        lifeSpent: j['lifeSpent'] as int,
-      );
+    periodStart: DateTime.parse(j['periodStart'] as String),
+    day: DateTime.parse(j['day'] as String),
+    base: j['base'] as int,
+    cap: j['cap'] as int,
+    lifeSpent: j['lifeSpent'] as int,
+  );
 }
 
 class ClosedDay {
@@ -118,13 +118,7 @@ AdvanceResult advanceTo(Settings s, BudgetState st, DateTime today, int Function
     final p = periodFor(s.payDay, st.day);
     final spent = spentOn(st.day);
     final lifeSpent = st.lifeSpent + spent;
-    final r = closeDay(
-      base: st.base,
-      cap: st.cap,
-      spent: spent,
-      remaining: s.lifestylePaise - lifeSpent,
-      daysLeft: p.daysLeft(st.day) - 1,
-    );
+    final r = closeDay(base: st.base, cap: st.cap, spent: spent, remaining: s.lifestylePaise - lifeSpent, daysLeft: p.daysLeft(st.day) - 1);
     closed.add(ClosedDay(day: st.day, cap: st.cap, spent: spent, next: r.next, spread: r.spread));
     final nextDay = st.day.add(const Duration(days: 1));
     if (nextDay.isAfter(p.end)) {

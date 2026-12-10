@@ -13,12 +13,11 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    await t.pumpWidget(MaterialApp(
-      home: PlanScreen(
-        now: () => DateTime(2026, 11, 1),
-        onSave: (s) async => saved = s,
+    await t.pumpWidget(
+      MaterialApp(
+        home: PlanScreen(now: () => DateTime(2026, 11, 1), onSave: (s) async => saved = s),
       ),
-    ));
+    );
   }
 
   testWidgets('Starter on ₹30,000 previews ₹9,000 lifestyle and a ₹300 daily cap, then saves', (t) async {

@@ -21,12 +21,8 @@ class LocalDayEndScheduler implements DayEndScheduler {
   /// Asks for notification permission on Android 13+ the first time.
   Future<void> init() async {
     tzdata.initializeTimeZones();
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
-    );
-    await _plugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    await _plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+    await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
     _ready = true;
   }
 
@@ -52,11 +48,11 @@ class LocalDayEndScheduler implements DayEndScheduler {
   }
 
   NotificationDetails _details(DaySummary s) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          'day_end',
-          'Day-end summary',
-          channelDescription: 'Your spending summary around 10 pm',
-          styleInformation: BigTextStyleInformation(s.body),
-        ),
-      );
+    android: AndroidNotificationDetails(
+      'day_end',
+      'Day-end summary',
+      channelDescription: 'Your spending summary around 10 pm',
+      styleInformation: BigTextStyleInformation(s.body),
+    ),
+  );
 }

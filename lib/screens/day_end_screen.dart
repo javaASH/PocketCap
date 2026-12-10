@@ -18,26 +18,32 @@ class DayEndScreen extends StatelessWidget {
       return Card(
         clipBehavior: Clip.antiAlias,
         child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: 6, color: accent),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [
-                    Row(spacing: 8, children: [
-                      Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                      Text(heading, style: theme.textTheme.labelMedium),
-                    ]),
-                    Text(s.title, style: theme.textTheme.titleLarge?.copyWith(color: s.over ? accent : null)),
-                    Text(s.body, style: theme.textTheme.bodyLarge?.copyWith(height: 1.6)),
-                  ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 6, color: accent),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 10,
+                    children: [
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                          Text(heading, style: theme.textTheme.labelMedium),
+                        ],
+                      ),
+                      Text(s.title, style: theme.textTheme.titleLarge?.copyWith(color: s.over ? accent : null)),
+                      Text(s.body, style: theme.textTheme.bodyLarge?.copyWith(height: 1.6)),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       );
     }
@@ -64,8 +70,8 @@ class DayEndScreen extends StatelessWidget {
                     onPressed: () async {
                       await c.sendTestNotification();
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Test notification sent. Pull down your notification shade.')));
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(const SnackBar(content: Text('Test notification sent. Pull down your notification shade.')));
                       }
                     },
                     child: const Text('Send a test notification (debug only)'),

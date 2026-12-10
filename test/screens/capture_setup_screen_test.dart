@@ -72,7 +72,11 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    await t.pumpWidget(MaterialApp(home: CaptureSetupScreen(access: access, onContinue: () => done++)));
+    await t.pumpWidget(
+      MaterialApp(
+        home: CaptureSetupScreen(access: access, onContinue: () => done++),
+      ),
+    );
     await t.pumpAndSettle();
     expect(find.text('Set up automatic tracking'), findsOneWidget);
     await t.tap(find.byKey(const Key('continue')));

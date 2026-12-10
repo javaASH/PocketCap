@@ -25,8 +25,10 @@ class SplashScreen extends StatelessWidget {
             children: [
               const PocketCapLogo(size: 112),
               const SizedBox(height: 20),
-              Text('PocketCap',
-                  style: text.displaySmall?.copyWith(color: Colors.white, fontFamily: 'Bricolage', fontWeight: FontWeight.w800)),
+              Text(
+                'PocketCap',
+                style: text.displaySmall?.copyWith(color: Colors.white, fontFamily: 'Bricolage', fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 6),
               Text('Your daily spending cap', style: text.bodyLarge?.copyWith(color: Brand.cream.withValues(alpha: 0.75))),
             ],

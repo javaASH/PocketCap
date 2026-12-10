@@ -24,7 +24,9 @@ class RingDial extends StatelessWidget {
     return Semantics(
       label: over ? 'Over today\'s cap by ${formatInr(-left)}' : '${formatInr(left)} left of today\'s ${formatInr(cap)} cap',
       child: TweenAnimationBuilder<double>(
-        tween: Tween(end: ringFraction(left: left, cap: cap)),
+        tween: Tween(
+          end: ringFraction(left: left, cap: cap),
+        ),
         duration: const Duration(milliseconds: 700),
         curve: Curves.easeOutCubic,
         builder: (context, value, _) => CustomPaint(
@@ -39,8 +41,10 @@ class RingDial extends StatelessWidget {
                 children: [
                   Text(over ? 'OVER BY' : 'LEFT TODAY', style: theme.textTheme.labelMedium),
                   FittedBox(
-                    child: Text(formatInr(left.abs()),
-                        style: theme.textTheme.displayLarge?.copyWith(color: over ? theme.colorScheme.error : null)),
+                    child: Text(
+                      formatInr(left.abs()),
+                      style: theme.textTheme.displayLarge?.copyWith(color: over ? theme.colorScheme.error : null),
+                    ),
                   ),
                   Text('of ${formatInr(cap)} cap', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                 ],

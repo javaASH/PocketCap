@@ -13,9 +13,12 @@ class PocketCapLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'PocketCap logo',
-        child: CustomPaint(size: Size.square(size), painter: LogoPainter(pocket: pocket, coin: coin, stitch: stitch)),
-      );
+    label: 'PocketCap logo',
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: LogoPainter(pocket: pocket, coin: coin, stitch: stitch),
+    ),
+  );
 }
 
 class LogoPainter extends CustomPainter {
@@ -31,11 +34,14 @@ class LogoPainter extends CustomPainter {
 
     // Coin, half inside the pocket.
     canvas.drawCircle(p(0.5, 0.35), 0.17 * s, Paint()..color = coin);
-    canvas.drawCircle(p(0.5, 0.35), 0.105 * s,
-        Paint()
-          ..color = pocket
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.03 * s);
+    canvas.drawCircle(
+      p(0.5, 0.35),
+      0.105 * s,
+      Paint()
+        ..color = pocket
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.03 * s,
+    );
 
     // Pocket: straight top, tapering sides, soft point at the bottom.
     final body = Path()
@@ -45,18 +51,20 @@ class LogoPainter extends CustomPainter {
       ..quadraticBezierTo(0.5 * s, 0.92 * s, 0.22 * s, 0.70 * s)
       ..close();
     canvas.drawPath(
-        body,
-        Paint()
-          ..color = pocket
-          ..strokeJoin = StrokeJoin.round
-          ..style = PaintingStyle.fill);
+      body,
+      Paint()
+        ..color = pocket
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.fill,
+    );
     canvas.drawPath(
-        body,
-        Paint()
-          ..color = pocket
-          ..strokeJoin = StrokeJoin.round
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.05 * s);
+      body,
+      Paint()
+        ..color = pocket
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.05 * s,
+    );
 
     // Stitching under the pocket's top edge.
     final dash = Paint()

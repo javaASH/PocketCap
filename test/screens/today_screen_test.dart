@@ -18,13 +18,15 @@ void main() {
     store = await BudgetStore.open(path: inMemoryDatabasePath, factory: databaseFactoryFfi);
     c = BudgetController(store, now: () => DateTime(2026, 11, 1, 9));
     await c.load();
-    await c.saveSettings(Settings(
-      incomePaise: 3000000,
-      percentages: presets[PlanKind.starter]!,
-      fixedBillsPaise: 1200000,
-      payDay: 1,
-      dailyCategories: const {'coffee'},
-    ));
+    await c.saveSettings(
+      Settings(
+        incomePaise: 3000000,
+        percentages: presets[PlanKind.starter]!,
+        fixedBillsPaise: 1200000,
+        payDay: 1,
+        dailyCategories: const {'coffee'},
+      ),
+    );
     calls = [];
   });
   tearDown(() => store.close());
@@ -34,17 +36,19 @@ void main() {
     t.view.devicePixelRatio = 2.6;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(b),
-      home: TodayScreen(
-        c: c,
-        onAddSpend: () => calls.add('add'),
-        onDayEnd: () => calls.add('dayEnd'),
-        onEditPlan: () => calls.add('plan'),
-        onToggleTheme: (current) => calls.add('theme:${current.name}'),
-        onCaptureSetup: () => calls.add('capture'),
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(b),
+        home: TodayScreen(
+          c: c,
+          onAddSpend: () => calls.add('add'),
+          onDayEnd: () => calls.add('dayEnd'),
+          onEditPlan: () => calls.add('plan'),
+          onToggleTheme: (current) => calls.add('theme:${current.name}'),
+          onCaptureSetup: () => calls.add('capture'),
+        ),
       ),
-    ));
+    );
     await t.pumpAndSettle();
   }
 
